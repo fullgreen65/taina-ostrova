@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тайна острова — интерактивная история</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --teal: #1a8c6e;
+  --teal-light: #2ab88f;
+  --amber: #e8a020;
+  --coral: #c94f3a;
+  --blue: #2255a4;
+  --dark: #0d1f2d;
+  --paper: #f5efe0;
+  --paper-dark: #e8dfc8;
+  --text: #1a1a2e;
+  --fog: rgba(255,255,255,0.08);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Nunito', sans-serif;
+  background: var(--dark);
+  color: var(--paper);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ЗВЁЗДНОЕ НЕБО */
+.stars {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at 20% 30%, #1a3a5c 0%, transparent 60%),
+              radial-gradient(ellipse at 80% 70%, #0d2b1f 0%, transparent 60%),
+              #0d1f2d;
+}
+.stars::before, .stars::after {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 10% 20%, white, transparent),
+    radial-gradient(1px 1px at 30% 50%, white, transparent),
+    radial-gradient(1px 1px at 60% 10%, white, transparent),
+    radial-gradient(1px 1px at 80% 40%, white, transparent),
+    radial-gradient(1.5px 1.5px at 45% 80%, rgba(255,255,255,0.8), transparent),
+    radial-gradient(1px 1px at 90% 60%, white, transparent),
+    radial-gradient(1px 1px at 15% 75%, white, transparent),
+    radial-gradient(1.5px 1.5px at 70% 25%, rgba(255,255,255,0.6), transparent);
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+.stars::after {
+  background-image:
+    radial-gradient(1px 1px at 25% 35%, white, transparent),
+    radial-gradient(1px 1px at 55% 65%, white, transparent),
+    radial-gradient(1px 1px at 75% 15%, white, transparent),
+    radial-gradient(1.5px 1.5px at 35% 90%, rgba(255,255,255,0.7), transparent),
+    radial-gradient(1px 1px at 88% 45%, white, transparent),
+    radial-gradient(1px 1px at 5% 55%, white, transparent);
+  animation-delay: 2s;
+}
+@keyframes twinkle {
+  from { opacity: 0.6; } to { opacity: 1; }
+}
+
+/* ВОЛНЫ */
+.waves {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: 120px; pointer-events: none; z-index: 0; overflow: hidden;
+}
+.wave {
+  position: absolute; bottom: 0; width: 200%; height: 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120'%3E%3Cpath fill='%23132d3f' d='M0,60 C240,100 480,20 720,60 C960,100 1200,20 1440,60 L1440,120 L0,120 Z'/%3E%3C/svg%3E") repeat-x;
+  background-size: 720px 120px;
+}
+.wave1 { animation: wave 8s linear infinite; opacity: 0.5; }
+.wave2 { animation: wave 12s linear infinite reverse; opacity: 0.3; background-position: 0 20px; }
+@keyframes wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* КОНТЕЙНЕР */
+#app {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 2rem 1rem 6rem;
+}
+
+/* КАРТОЧКА СЦЕНЫ */
+.scene-card {
+  background: linear-gradient(135deg, rgba(245,239,224,0.97) 0%, rgba(232,223,200,0.97) 100%);
+  color: var(--text);
+  border-radius: 24px;
+  padding: 2.5rem;
+  max-width: 680px;
+  width: 100%;
+  position: relative;
+  box-shadow:
+    0 0 0 1px rgba(232,160,32,0.3),
+    0 20px 60px rgba(0,0,0,0.5),
+    inset 0 1px 0 rgba(255,255,255,0.8);
+  animation: cardIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(30px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* УГЛОВЫЕ УКРАШЕНИЯ */
+.scene-card::before {
+  content: '🌊';
+  position: absolute; top: -16px; right: 24px;
+  font-size: 28px;
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50%       { transform: translateY(-8px) rotate(5deg); }
+}
+
+/* НОМЕР УЗЛА */
+.node-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--dark); color: var(--amber);
+  font-family: 'Unbounded', sans-serif;
+  font-size: 11px; font-weight: 700;
+  padding: 4px 12px; border-radius: 20px;
+  margin-bottom: 1rem;
+  letter-spacing: 0.05em;
+}
+
+/* ИЛЛЮСТРАЦИЯ */
+.scene-illustration {
+  width: 100%; height: 180px;
+  border-radius: 16px;
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+  position: relative;
+  background: var(--dark);
+}
+.scene-illustration svg {
+  width: 100%; height: 100%;
+}
+
+/* ЗАГОЛОВОК */
+.scene-title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 1.4rem; font-weight: 900;
+  color: var(--dark);
+  margin-bottom: 1rem;
+  line-height: 1.3;
+}
+
+/* ТЕКСТ */
+.scene-text {
+  font-size: 1rem; line-height: 1.8;
+  color: #2a2a3e;
+  margin-bottom: 1.5rem;
+  white-space: pre-line;
+}
+
+/* ВОПРОС ВЕДУЩЕГО */
+.host-question {
+  background: var(--dark);
+  color: var(--amber);
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  border-left: 4px solid var(--amber);
+}
+.host-question::before { content: '🎤 '; }
+
+/* КНОПКИ ВЫБОРА */
+.choices { display: flex; flex-direction: column; gap: 12px; }
+
+.choice-btn {
+  background: var(--dark);
+  color: var(--paper);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 1rem 1.4rem;
+  font-family: 'Nunito', sans-serif;
+  font-size: 1rem; font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: flex; align-items: center; gap: 12px;
+  position: relative; overflow: hidden;
+}
+.choice-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, var(--fog));
+  transform: translateX(-100%);
+  transition: transform 0.3s ease;
+}
+.choice-btn:hover::before { transform: translateX(0); }
+.choice-btn:hover {
+  transform: translateX(6px) scale(1.02);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+}
+.choice-btn.teal  { border-color: var(--teal);  }
+.choice-btn.amber { border-color: var(--amber); }
+.choice-btn.coral { border-color: var(--coral); }
+.choice-btn.blue  { border-color: var(--blue);  }
+.choice-btn:hover.teal  { background: var(--teal);  }
+.choice-btn:hover.amber { background: #8a5800; }
+.choice-btn:hover.coral { background: var(--coral); }
+.choice-btn:hover.blue  { background: var(--blue);  }
+
+.choice-icon { font-size: 1.4rem; flex-shrink: 0; }
+.choice-text { flex: 1; }
+.choice-hint { font-size: 0.78rem; opacity: 0.7; font-weight: 400; margin-top: 2px; }
+
+/* ФИНАЛЬНЫЕ КАРТОЧКИ */
+.ending-good  { border: 3px solid var(--teal); }
+.ending-bad   { border: 3px solid var(--coral); }
+.ending-super { border: 3px solid var(--amber); box-shadow: 0 0 40px rgba(232,160,32,0.4), 0 20px 60px rgba(0,0,0,0.5); }
+
+.ending-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 0.85rem; font-weight: 700;
+  padding: 6px 16px; border-radius: 20px;
+  margin-bottom: 1rem;
+}
+.ending-good  .ending-badge { background: var(--teal);  color: white; }
+.ending-bad   .ending-badge { background: var(--coral); color: white; }
+.ending-super .ending-badge { background: var(--amber); color: var(--dark); }
+
+/* КНОПКА НАЧАТЬ ЗАНОВО */
+.restart-btn {
+  background: var(--dark);
+  color: var(--amber);
+  border: 2px solid var(--amber);
+  border-radius: 14px;
+  padding: 1rem 2rem;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 0.85rem; font-weight: 700;
+  cursor: pointer;
+  margin-top: 1.5rem;
+  width: 100%;
+  transition: all 0.2s;
+  letter-spacing: 0.05em;
+}
+.restart-btn:hover {
+  background: var(--amber); color: var(--dark);
+  transform: scale(1.02);
+}
+
+/* ПРОГРЕСС */
+.progress-bar {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: 4px; background: rgba(255,255,255,0.1); z-index: 100;
+}
+.progress-fill {
+  height: 100%; background: linear-gradient(90deg, var(--teal), var(--amber));
+  transition: width 0.5s ease;
+}
+
+/* ЗАГОЛОВОК ИГРЫ */
+.game-header {
+  text-align: center; margin-bottom: 2rem;
+}
+.game-title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: clamp(1.6rem, 5vw, 2.8rem);
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--teal-light), var(--amber));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.2; margin-bottom: 0.5rem;
+}
+.game-subtitle {
+  color: rgba(245,239,224,0.6);
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+}
+
+/* АНИМАЦИЯ ПЕРЕХОДА */
+.fade-out { animation: fadeOut 0.3s ease forwards; }
+@keyframes fadeOut {
+  to { opacity: 0; transform: scale(0.97); }
+}
+</style>
+</head>
+<body>
+
+<div class="stars"></div>
+<div class="waves">
+  <div class="wave wave1"></div>
+  <div class="wave wave2"></div>
+</div>
+
+<div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+<div id="app">
+  <div class="game-header">
+    <div class="game-title">Тайна острова</div>
+    <div class="game-subtitle">🌊 ИНТЕРАКТИВНАЯ ИСТОРИЯ ДЛЯ ЮНЫХ САХАЛИНЦЕВ</div>
+  </div>
+  <div id="scene-container"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  ВСЕ СЦЕНЫ ИСТОРИИ
+// ═══════════════════════════════════════════
+const scenes = {
+
+  // СТАРТ
+  start: {
+    badge: '📖 Начало истории',
+    title: 'Карта в библиотеке',
+    illustration: 'library',
+    text: `Южно-Сахалинск. Тёплый летний день. Двенадцатилетний Миша пришёл в областную библиотеку — сдать книгу и взять новую.
+
+Пока библиотекарь искала нужную полку, Миша от скуки начал листать старый журнал на столе. И вдруг — между страницами что-то выскользнуло на пол.
+
+Пожелтевший листок бумаги. На нём — рисунок от руки. Берег, скалы, крест в кружочке. И надпись по-русски, но странными старыми буквами:
+
+"Здесь схоронено то, что нельзя забыть."
+
+Сердце Миши заколотилось. Это карта. Настоящая карта сокровищ.`,
+    question: 'Что должен сделать Миша дальше?',
+    choices: [
+      { text: 'Идти к старому маяку на севере', hint: 'Короткий путь, но там живёт странный старик', icon: '🏮', next: 'lighthouse', color: 'blue' },
+      { text: 'Идти через рыбацкий посёлок', hint: 'Дольше, но там добрые люди', icon: '⚓', next: 'village', color: 'teal' }
+    ]
+  },
+
+  // ══════ ВЕТКА МАЯК ══════
+  lighthouse: {
+    badge: '🏮 Путь к маяку',
+    title: 'Маяк в тумане',
+    illustration: 'lighthouse',
+    text: `Миша идёт на север. Туман с моря уже накрывает берег — густой, солёный, холодный. Маяк появляется из белой мглы неожиданно: огромный, тёмный, с заколоченными окнами.
+
+Дверь — заперта на ржавый замок.
+
+Но одно окно на первом этаже — приоткрыто...
+
+Вдруг за спиной — шорох. Миша резко оборачивается. Между скалами мелькает серебристый хвост нерпы. Животное смотрит на него большими тёмными глазами и ныряет вниз — туда, где тропинка огибает маяк.`,
+    question: 'Как поступить Мише?',
+    choices: [
+      { text: 'Влезть в открытое окно маяка', hint: 'Смелый поступок — но что внутри?', icon: '🪟', next: 'lighthouse_inside', color: 'blue' },
+      { text: 'Пойти за нерпой по тропинке', hint: 'Животное будто зовёт за собой', icon: '🦭', next: 'seal_path', color: 'teal' }
+    ]
+  },
+
+  lighthouse_inside: {
+    badge: '🏮 Внутри маяка',
+    title: 'Смотритель Пётр',
+    illustration: 'old_man',
+    text: `Миша протискивается в окно и оказывается в круглой комнате. Стены — в старых картах, фотографиях, записях. На столе — кружка с чаем, ещё тёплая.
+
+— Ты первый гость за три года, — раздаётся голос.
+
+В кресле у окна сидит старый мужчина с седой бородой. Смотритель Пётр Иванович. Он смотрит на карту в руках Миши — и лицо его меняется.
+
+— Откуда у тебя это? — спрашивает он тихо. — Эту карту нарисовал мой отец. В сорок пятом году. Перед тем, как японцы ушли с острова.`,
+    question: 'Доверять ли Мише старому смотрителю?',
+    choices: [
+      { text: 'Рассказать всё и попросить помощи', hint: 'Вместе найти намного легче', icon: '🤝', next: 'ending_1_good', color: 'teal' },
+      { text: 'Сказать что карта — просто рисунок', hint: 'Не доверяй незнакомцам', icon: '🤐', next: 'ending_2_bad', color: 'coral' }
+    ]
+  },
+
+  seal_path: {
+    badge: '🦭 За нерпой',
+    title: 'Нерпа ведёт вперёд',
+    illustration: 'seal',
+    text: `Миша идёт за нерпой по узкой тропинке между скалами. Туман здесь гуще — видно только на два шага вперёд. Нерпа то появляется, то исчезает в белой мгле.
+
+Потом тропинка заканчивается. Миша стоит перед высокой скалой у самого берега. Нерпа плещется внизу и смотрит вверх.
+
+Миша наклоняется — и видит: в основании скалы тёмный проём. Маленький. Но достаточно большой чтобы пролезть. Оттуда тянет холодом и... странным сладковатым запахом старого дерева.`,
+    question: 'Что делать Мише?',
+    choices: [
+      { text: 'Пролезть в проём', hint: 'Нерпа явно хочет показать что-то важное', icon: '🕳️', next: 'ending_3_good', color: 'teal' },
+      { text: 'Вернуться — одному туда нельзя', hint: 'Осторожность — мудрость', icon: '↩️', next: 'village', color: 'amber' }
+    ]
+  },
+
+  // ══════ ВЕТКА ПОСЁЛОК ══════
+  village: {
+    badge: '⚓ Рыбацкий посёлок',
+    title: 'Дед Василий',
+    illustration: 'village',
+    text: `Посёлок встречает Мишу запахом рыбы и смолы. Рыбаки чинят сети, дети бегают по деревянным мосткам.
+
+Самый старый рыбак — дед Василий — сидит на перевёрнутой лодке и курит трубку. Он смотрит на карту долгим взглядом.
+
+— Скала Три Брата, — говорит он наконец. — Я знаю это место. Ходил туда мальчишкой. Там есть старая японская штольня. Японцы, когда уходили, много чего прятали.
+
+Он помолчал.
+
+— Только вот что. Шторм идёт. Часа через три будет — сильный. Если плыть, то прямо сейчас.`,
+    question: 'Рассказать деду про карту или нет?',
+    choices: [
+      { text: 'Показать карту и попросить отвезти', hint: 'Опытный рыбак поможет не заблудиться', icon: '🗺️', next: 'boat', color: 'teal' },
+      { text: 'Поблагодарить и пойти самому', hint: 'Приключение только твоё', icon: '🚶', next: 'alone_cliff', color: 'amber' }
+    ]
+  },
+
+  boat: {
+    badge: '⛵ На лодке',
+    title: 'Лодка деда Василия',
+    illustration: 'boat',
+    text: `Старая лодка деда Василия режет волны — уверенно, спокойно. Дед молчит и смотрит на горизонт. Там уже темнеет полоска — идёт шторм.
+
+Через двадцать минут они у скалы Три Брата. Три каменных столба торчат из воды. Между двумя левыми — узкий проход к берегу.
+
+Дед вдруг говорит:
+
+— Знаешь, мой старый друг Пётр — смотритель маяка — говорил мне про эту карту. Его отец нарисовал её в сорок пятом.
+
+Миша смотрит на деда. Пётр и Василий знают друг друга?`,
+    question: 'Как действовать у скалы?',
+    choices: [
+      { text: 'Высадиться и искать штольню сейчас', hint: 'До шторма есть время', icon: '⚡', next: 'ending_4_good', color: 'teal' },
+      { text: 'Подождать — шторм опасен', hint: 'Осторожность важнее клада', icon: '⏳', next: 'ending_5_bad', color: 'coral' },
+      { text: 'Сначала заехать к маяку — позвать Петра', hint: 'Вместе — лучше', icon: '🏮', next: 'all_together', color: 'amber' }
+    ]
+  },
+
+  alone_cliff: {
+    badge: '🧗 Один у скал',
+    title: 'Вход в штольню',
+    illustration: 'cliff',
+    text: `Миша идёт вдоль берега. Скалы становятся выше, тропинка — круче. Ветер уже свежеет — шторм приближается.
+
+Вот и скала Три Брата. Миша смотрит на карту, потом на скалы. Вот оно — между двумя правыми столбами, у самого основания, закрытый камнями вход.
+
+Миша разгребает камни. За ними — деревянная дверь, старая, но крепкая. На ней иероглифы.
+
+Рядом — следы медведя. Свежие.`,
+    question: 'Открывать дверь?',
+    choices: [
+      { text: 'Войти — времени мало', hint: 'Шторм идёт, медведь мог уйти', icon: '🚪', next: 'ending_6_good', color: 'teal' },
+      { text: 'Уйти — медведь рядом опасно', hint: 'Жизнь дороже клада', icon: '🐻', next: 'ending_7_bad', color: 'coral' }
+    ]
+  },
+
+  // ОСОБЫЙ ПУТЬ — ВСЕ ВМЕСТЕ
+  all_together: {
+    badge: '⭐ Редкий путь',
+    title: 'Пётр и Василий встречаются',
+    illustration: 'reunion',
+    text: `Лодка подходит к маяку. Пётр выходит на берег — и видит Василия. Два старика смотрят друг на друга молча несколько секунд.
+
+Потом обнимаются.
+
+— Сорок лет, — говорит Пётр. — Ты не изменился, старый морж.
+
+— А ты всё так же живёшь в этой башне, — смеётся Василий.
+
+Миша смотрит на них — и вдруг понимает. Они оба знали про карту. Они оба ждали. Не клада — момента, когда можно будет рассказать всю историю.`,
+    question: 'Теперь — к скале Три Брата?',
+    choices: [
+      { text: 'Все вместе плывём к сокровищу!', hint: 'Два старика + Миша = непобедимая команда', icon: '⭐', next: 'ending_8_super', color: 'amber' }
+    ]
+  },
+
+  // ═══════════════════════════════════════════
+  //  ФИНАЛЫ
+  // ═══════════════════════════════════════════
+
+  ending_1_good: {
+    ending: 'good',
+    badge: '✅ Финал 1',
+    title: 'Клад найден вместе',
+    illustration: 'treasure',
+    text: `Пётр берёт фонарь — и они идут вдвоём к скале Три Брата. Старик знает каждый камень.
+
+В штольне — сундук. Небольшой, деревянный, с японскими иероглифами. Внутри — документы, фотографии, офицерский компас, и маленький самурайский нэцкэ из слоновой кости.
+
+— Это история нашего острова, — говорит Пётр тихо. — Не золото. Память.
+
+Через месяц всё это оказывается в краеведческом музее. На табличке написано: "Найдено Михаилом П., 12 лет, и смотрителем маяка Петром И."
+
+Миша улыбается. Лучший клад — тот, который становится общим.
+
+🎉 КОНЕЦ`,
+    choices: []
+  },
+
+  ending_2_bad: {
+    ending: 'bad',
+    badge: '❌ Финал 2',
+    title: 'Потерялся в тумане',
+    illustration: 'fog',
+    text: `Миша уходит один — в туман, в незнакомые скалы. Через полчаса он понимает: заблудился. Тропинки нет. Берег где-то внизу — но где?
+
+Он кричит. Никто не отвечает.
+
+К вечеру его находят спасатели — замёрзшего, но живого. Карта промокла и расплылась.
+
+Пётр узнал бы всё. Мог помочь. Но Миша не доверился.
+
+Иногда самое смелое — это попросить помощи.
+
+😔 КОНЕЦ`,
+    choices: []
+  },
+
+  ending_3_good: {
+    ending: 'good',
+    badge: '✅ Финал 3',
+    title: 'Пещера нерпы',
+    illustration: 'cave',
+    text: `За проёмом — небольшая пещера. Потолок низкий, стены мокрые. И у дальней стены — деревянный ящик, полусгнивший.
+
+Нерпа плещется снаружи — будто охраняет.
+
+В ящике — японские монеты, связка писем на рисовой бумаге, и маленькая фарфоровая кукла в кимоно.
+
+Кто-то спрятал это здесь давно-давно. И нерпа — или её далёкий предок — охраняла это всё эти годы.
+
+Миша несёт находку в музей. Письма оказались прощальным посланием японского офицера своей семье. Через год семья из Японии приезжает на Сахалин — забрать письма деда.
+
+🌸 КОНЕЦ`,
+    choices: []
+  },
+
+  ending_4_good: {
+    ending: 'good',
+    badge: '✅ Финал 4',
+    title: 'До шторма успели',
+    illustration: 'treasure',
+    text: `Они успевают. Едва последний предмет из штольни оказывается в лодке — начинается ливень.
+
+Дед Василий смеётся, гребёт сильными руками. Миша прижимает к груди деревянную шкатулку с японскими монетами и компасом.
+
+— Твой отец был бы горд, — говорит дед.
+
+— Чей отец?
+
+— Твой. Он тоже искал эту карту когда-то. Лет двадцать назад. Не нашёл.
+
+Дома Миша рассказывает всё папе. Тот молчит долго. Потом обнимает сына.
+
+🌊 КОНЕЦ`,
+    choices: []
+  },
+
+  ending_5_bad: {
+    ending: 'bad',
+    badge: '❌ Финал 5',
+    title: 'Шторм',
+    illustration: 'storm',
+    text: `Шторм приходит быстрее чем ожидали. Волны бьют в борт лодки — раз, другой.
+
+— Поворачиваем! — кричит дед.
+
+Лодка едва успевает уйти от скал. Час борьбы со штормом — и они в безопасной бухте. Мокрые, уставшие, но живые.
+
+Карту — смыло за борт.
+
+Скала Три Брата стоит в волнах. Штольня никуда не денется. Может, в следующем году.
+
+Иногда самое правильное решение — отступить и вернуться позже.
+
+⛈️ КОНЕЦ`,
+    choices: []
+  },
+
+  ending_6_good: {
+    ending: 'good',
+    badge: '✅ Финал 6',
+    title: 'Самурайский меч',
+    illustration: 'sword',
+    text: `За дверью — длинный коридор, подпёртый деревянными балками. В конце — небольшая камера.
+
+И там — на деревянной подставке — самурайский меч в ножнах. Рядом — письмо на японском и маленький портрет женщины.
+
+Медведь сюда не заходил. Слишком узко.
+
+Меч оказывается трёхсотлетним. Он попадает в токийский музей. Японский музей присылает в ответ выставку об истории Сахалина.
+
+Миша едет в Токио на открытие. Первый раз за границей.
+
+⚔️ КОНЕЦ`,
+    choices: []
+  },
+
+  ending_7_bad: {
+    ending: 'bad',
+    badge: '❌ Финал 7',
+    title: 'Встреча с медведем',
+    illustration: 'bear',
+    text: `Миша отходит от двери. Правильно делает.
+
+Через минуту из-за скалы выходит медведь. Огромный, рыжий, любопытный. Смотрит на Мишу.
+
+Миша застывает. Не бежит. Медленно, очень медленно отступает назад.
+
+Медведь нюхает воздух — и уходит. Просто уходит.
+
+Миша добирается домой на дрожащих ногах. Карта цела. Клад подождёт.
+
+Некоторые приключения заканчиваются тем, что ты просто возвращаешься живым. И это тоже победа.
+
+🐻 КОНЕЦ`,
+    choices: []
+  },
+
+  ending_8_super: {
+    ending: 'super',
+    badge: '⭐ Суперфинал',
+    title: 'Вся тайна раскрыта',
+    illustration: 'super',
+    text: `Трое у скалы Три Брата. Пётр знает японский — читает иероглифы на двери. Василий знает берег — находит безопасный причал. Миша нашёл карту.
+
+В штольне — не просто сундук. Целая комната. Японский офицер спрятал здесь архив — документы о жизни острова с 1905 по 1945 год. Фотографии, карты, личные дневники. История Сахалина которую никто не знал.
+
+Пётр плачет. Это архив его отца — учителя который собирал историю острова всю жизнь.
+
+Через год открывается выставка. На неё приезжают из Японии, из Москвы, из Кореи.
+
+На входе — большая фотография: старый смотритель, старый рыбак и мальчик с картой.
+
+Три человека которые нашли память острова.
+
+🌟 ЭТО БЫЛ СУПЕРФИНАЛ! ПОЗДРАВЛЯЕМ!`,
+    choices: []
+  }
+};
+
+// ═══════════════════════════════════════════
+//  ИЛЛЮСТРАЦИИ (SVG)
+// ═══════════════════════════════════════════
+const illustrations = {
+  library: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0d1f2d"/>
+    <rect x="0" y="100" width="680" height="80" fill="#132d3f"/>
+    <rect x="40" y="30" width="120" height="130" rx="4" fill="#1a3d5c" stroke="#2a5a80" stroke-width="1"/>
+    <rect x="50" y="40" width="100" height="110" fill="#0f2a3d"/>
+    <rect x="55" y="50" width="8" height="90" fill="#e8a020" rx="2"/>
+    <rect x="67" y="50" width="8" height="90" fill="#2ab88f" rx="2"/>
+    <rect x="79" y="50" width="8" height="90" fill="#c94f3a" rx="2"/>
+    <rect x="91" y="50" width="8" height="90" fill="#e8a020" rx="2"/>
+    <rect x="103" y="50" width="8" height="90" fill="#2255a4" rx="2"/>
+    <rect x="115" y="50" width="8" height="90" fill="#2ab88f" rx="2"/>
+    <rect x="127" y="50" width="8" height="90" fill="#c94f3a" rx="2"/>
+    <rect x="200" y="60" width="300" height="100" rx="8" fill="#1a3d5c" stroke="#2a5a80" stroke-width="1"/>
+    <rect x="220" y="80" width="80" height="60" rx="4" fill="#f5efe0" opacity="0.9"/>
+    <line x1="225" y1="90" x2="295" y2="90" stroke="#0d1f2d" stroke-width="1.5" opacity="0.5"/>
+    <line x1="225" y1="98" x2="290" y2="98" stroke="#0d1f2d" stroke-width="1.5" opacity="0.5"/>
+    <line x1="225" y1="106" x2="285" y2="106" stroke="#0d1f2d" stroke-width="1.5" opacity="0.5"/>
+    <line x1="225" y1="114" x2="288" y2="114" stroke="#0d1f2d" stroke-width="1.5" opacity="0.5"/>
+    <line x1="225" y1="122" x2="270" y2="122" stroke="#0d1f2d" stroke-width="1.5" opacity="0.5"/>
+    <text x="340" y="170" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Областная библиотека • Южно-Сахалинск</text>
+  </svg>`,
+
+  lighthouse: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0d1f2d"/>
+    <rect x="0" y="120" width="680" height="60" fill="#132d3f"/>
+    <ellipse cx="340" cy="120" rx="680" ry="30" fill="#0a1e2e"/>
+    <!-- туман -->
+    <ellipse cx="200" cy="100" rx="200" ry="40" fill="rgba(180,200,220,0.08)"/>
+    <ellipse cx="500" cy="110" rx="180" ry="35" fill="rgba(180,200,220,0.06)"/>
+    <!-- маяк -->
+    <rect x="300" y="20" width="80" height="120" rx="4" fill="#1a3d5c" stroke="#2a5a80" stroke-width="1.5"/>
+    <polygon points="295,20 385,20 370,5 310,5" fill="#132d3f"/>
+    <rect x="320" y="5" width="40" height="15" rx="2" fill="#e8a020" opacity="0.8"/>
+    <rect x="315" y="60" width="15" height="20" rx="3" fill="#0d1f2d"/>
+    <rect x="350" y="60" width="15" height="20" rx="3" fill="#0d1f2d"/>
+    <rect x="315" y="90" width="50" height="30" rx="3" fill="#0d1f2d"/>
+    <!-- лучи маяка -->
+    <line x1="340" y1="12" x2="200" y2="80" stroke="rgba(232,160,32,0.15)" stroke-width="20"/>
+    <line x1="340" y1="12" x2="480" y2="80" stroke="rgba(232,160,32,0.15)" stroke-width="20"/>
+    <!-- скалы -->
+    <polygon points="0,150 80,100 160,140 240,110 300,140" fill="#0f2030"/>
+    <polygon points="380,140 440,105 520,135 600,100 680,130 680,180 380,180" fill="#0f2030"/>
+    <!-- звёзды -->
+    <circle cx="100" cy="30" r="1.5" fill="white" opacity="0.8"/>
+    <circle cx="200" cy="20" r="1" fill="white" opacity="0.6"/>
+    <circle cx="500" cy="35" r="1.5" fill="white" opacity="0.7"/>
+    <circle cx="600" cy="15" r="1" fill="white" opacity="0.5"/>
+    <text x="340" y="170" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Старый маяк • Туман с моря</text>
+  </svg>`,
+
+  village: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0a2540"/>
+    <rect x="0" y="130" width="680" height="50" fill="#0d3a5c"/>
+    <!-- солнечный свет -->
+    <circle cx="600" cy="-20" r="80" fill="rgba(232,160,32,0.1)"/>
+    <!-- домики -->
+    <rect x="50" y="80" width="80" height="70" fill="#1a3d5c" stroke="#2a5a80" stroke-width="1"/>
+    <polygon points="45,80 135,80 90,50" fill="#132d3f"/>
+    <rect x="70" y="100" width="15" height="20" fill="#0d1f2d" rx="2"/>
+    <rect x="95" y="100" width="15" height="20" fill="#0d1f2d" rx="2"/>
+    <rect x="200" y="90" width="70" height="60" fill="#1a3d5c" stroke="#2a5a80" stroke-width="1"/>
+    <polygon points="195,90 275,90 235,65" fill="#132d3f"/>
+    <!-- сети -->
+    <line x1="350" y1="70" x2="500" y2="70" stroke="#2a5a80" stroke-width="1" opacity="0.5"/>
+    <line x1="360" y1="70" x2="370" y2="130" stroke="#2a5a80" stroke-width="0.5" opacity="0.4"/>
+    <line x1="390" y1="70" x2="400" y2="130" stroke="#2a5a80" stroke-width="0.5" opacity="0.4"/>
+    <line x1="420" y1="70" x2="430" y2="130" stroke="#2a5a80" stroke-width="0.5" opacity="0.4"/>
+    <line x1="450" y1="70" x2="460" y2="130" stroke="#2a5a80" stroke-width="0.5" opacity="0.4"/>
+    <!-- лодки -->
+    <ellipse cx="550" cy="140" rx="60" ry="12" fill="#1a3d5c" stroke="#2a5a80" stroke-width="1"/>
+    <line x1="550" y1="128" x2="550" y2="90" stroke="#2a5a80" stroke-width="1.5"/>
+    <line x1="550" y1="90" x2="590" y2="110" stroke="#2a5a80" stroke-width="1"/>
+    <!-- дед -->
+    <circle cx="430" cy="115" r="8" fill="#c4a882"/>
+    <rect x="424" y="123" width="12" height="18" rx="3" fill="#1a3d5c"/>
+    <text x="340" y="170" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Рыбацкий посёлок • Дед Василий</text>
+  </svg>`,
+
+  seal: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0a1e2e"/>
+    <rect x="0" y="100" width="680" height="80" fill="#0d3a5c" opacity="0.8"/>
+    <!-- туман -->
+    <rect x="0" y="0" width="680" height="180" fill="url(#fog)"/>
+    <defs><linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(180,200,220,0.12)"/><stop offset="100%" stop-color="transparent"/></linearGradient></defs>
+    <!-- скалы -->
+    <polygon points="0,130 100,80 200,110 300,90 400,110 500,80 600,100 680,90 680,180 0,180" fill="#0a1a2e"/>
+    <!-- нерпа -->
+    <ellipse cx="340" cy="120" rx="50" ry="20" fill="#b8b0a0"/>
+    <ellipse cx="370" cy="108" rx="18" ry="14" fill="#c4b8a8"/>
+    <circle cx="378" cy="103" r="4" fill="#1a1a1a"/>
+    <circle cx="379" cy="102" r="1.5" fill="white"/>
+    <ellipse cx="290" cy="125" rx="20" ry="8" fill="#b8b0a0" transform="rotate(-20 290 125)"/>
+    <ellipse cx="390" cy="128" rx="18" ry="7" fill="#b8b0a0" transform="rotate(15 390 128)"/>
+    <!-- усы -->
+    <line x1="382" y1="107" x2="400" y2="104" stroke="#888" stroke-width="0.8"/>
+    <line x1="382" y1="109" x2="401" y2="109" stroke="#888" stroke-width="0.8"/>
+    <line x1="382" y1="107" x2="364" y2="104" stroke="#888" stroke-width="0.8"/>
+    <!-- вода -->
+    <path d="M0,150 Q170,140 340,150 Q510,160 680,150" stroke="#1a5a7c" stroke-width="2" fill="none" opacity="0.5"/>
+    <text x="340" y="170" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Нерпа у скал • Тайный путь</text>
+  </svg>`,
+
+  old_man: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0d1f2d"/>
+    <!-- интерьер маяка -->
+    <rect x="150" y="0" width="380" height="180" rx="4" fill="#132d3f"/>
+    <rect x="160" y="10" width="360" height="160" fill="#0a1e2e"/>
+    <!-- карты на стенах -->
+    <rect x="180" y="20" width="80" height="60" rx="2" fill="#f5efe0" opacity="0.7"/>
+    <rect x="270" y="25" width="60" height="45" rx="2" fill="#f5efe0" opacity="0.6"/>
+    <rect x="420" y="15" width="70" height="55" rx="2" fill="#f5efe0" opacity="0.65"/>
+    <!-- дед в кресле -->
+    <rect x="310" y="80" width="60" height="80" rx="4" fill="#1a3d5c"/>
+    <circle cx="340" cy="70" r="20" fill="#c4a882"/>
+    <rect x="320" y="88" width="40" height="60" rx="4" fill="#2255a4"/>
+    <!-- борода -->
+    <path d="M325,85 Q340,100 355,85" fill="white" opacity="0.8"/>
+    <!-- лампа -->
+    <circle cx="500" cy="50" r="15" fill="rgba(232,160,32,0.3)" stroke="#e8a020" stroke-width="1"/>
+    <circle cx="500" cy="50" r="8" fill="rgba(232,160,32,0.6)"/>
+    <text x="340" y="170" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Смотритель Пётр Иванович • Маяк</text>
+  </svg>`,
+
+  boat: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0a1e2e"/>
+    <rect x="0" y="100" width="680" height="80" fill="#0d3a5c"/>
+    <!-- волны -->
+    <path d="M0,110 Q85,95 170,110 Q255,125 340,110 Q425,95 510,110 Q595,125 680,110" stroke="#1a5a7c" stroke-width="2" fill="none"/>
+    <path d="M0,125 Q85,110 170,125 Q255,140 340,125 Q425,110 510,125 Q595,140 680,125" stroke="#1a5a7c" stroke-width="1.5" fill="none" opacity="0.6"/>
+    <!-- лодка -->
+    <path d="M200,100 Q340,80 480,100 L460,130 Q340,145 220,130 Z" fill="#1a3d5c" stroke="#2a5a80" stroke-width="1.5"/>
+    <line x1="340" y1="80" x2="340" y2="30" stroke="#2a5a80" stroke-width="2"/>
+    <path d="M340,30 L420,60 L340,70 Z" fill="#e8a020" opacity="0.6"/>
+    <!-- силуэты -->
+    <circle cx="290" cy="85" r="8" fill="#c4a882"/>
+    <circle cx="340" cy="82" r="8" fill="#c4a882"/>
+    <!-- горизонт -->
+    <path d="M0,80 Q340,70 680,80" stroke="rgba(42,184,143,0.2)" stroke-width="1" fill="none"/>
+    <!-- скала вдали -->
+    <polygon points="550,60 580,30 610,60" fill="#0a1a2e" opacity="0.8"/>
+    <polygon points="580,65 620,25 650,65" fill="#0a1a2e" opacity="0.8"/>
+    <polygon points="610,68 650,35 680,68" fill="#0a1a2e" opacity="0.8"/>
+    <text x="340" y="170" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Лодка деда Василия • Три Брата впереди</text>
+  </svg>`,
+
+  cliff: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0a1e2e"/>
+    <!-- небо с тучами -->
+    <ellipse cx="200" cy="40" rx="150" ry="40" fill="#1a2d3d" opacity="0.7"/>
+    <ellipse cx="450" cy="30" rx="200" ry="45" fill="#1a2d3d" opacity="0.6"/>
+    <!-- три скалы -->
+    <polygon points="240,180 260,60 280,180" fill="#0f2030" stroke="#1a3d5c" stroke-width="1"/>
+    <polygon points="320,180 340,40 360,180" fill="#0f2030" stroke="#1a3d5c" stroke-width="1"/>
+    <polygon points="400,180 420,55 440,180" fill="#0f2030" stroke="#1a3d5c" stroke-width="1"/>
+    <!-- вход в штольню -->
+    <rect x="355" y="140" width="30" height="40" rx="4" fill="#050e18" stroke="#2255a4" stroke-width="1.5"/>
+    <!-- следы медведя -->
+    <ellipse cx="460" cy="170" rx="8" ry="6" fill="#1a3d5c" opacity="0.7"/>
+    <ellipse cx="490" cy="162" rx="8" ry="6" fill="#1a3d5c" opacity="0.7"/>
+    <ellipse cx="520" cy="168" rx="8" ry="6" fill="#1a3d5c" opacity="0.7"/>
+    <!-- море -->
+    <rect x="0" y="155" width="680" height="25" fill="#0d3a5c" opacity="0.5"/>
+    <text x="340" y="175" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Скала Три Брата • Следы медведя</text>
+  </svg>`,
+
+  treasure: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0d1f2d"/>
+    <!-- сияние -->
+    <radialGradient id="glow" cx="50%" cy="60%" r="40%">
+      <stop offset="0%" stop-color="rgba(232,160,32,0.3)"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <rect width="680" height="180" fill="url(#glow)"/>
+    <!-- сундук -->
+    <rect x="270" y="80" width="140" height="90" rx="6" fill="#5c3a1a" stroke="#e8a020" stroke-width="2"/>
+    <rect x="270" y="80" width="140" height="20" rx="4" fill="#7a4e24" stroke="#e8a020" stroke-width="1.5"/>
+    <rect x="320" y="88" width="40" height="24" rx="4" fill="#e8a020"/>
+    <circle cx="340" cy="100" r="6" fill="#c47a00"/>
+    <!-- монеты вылетают -->
+    <circle cx="310" cy="60" r="8" fill="#e8a020" opacity="0.9"/>
+    <circle cx="360" cy="50" r="6" fill="#e8a020" opacity="0.8"/>
+    <circle cx="400" cy="65" r="9" fill="#e8a020" opacity="0.9"/>
+    <circle cx="260" cy="70" r="7" fill="#e8a020" opacity="0.7"/>
+    <circle cx="430" cy="55" r="5" fill="#e8a020" opacity="0.6"/>
+    <!-- блестки -->
+    <text x="150" y="50" font-size="20" opacity="0.8">✨</text>
+    <text x="490" y="45" font-size="16" opacity="0.7">✨</text>
+    <text x="340" y="40" font-size="14" opacity="0.6">✨</text>
+    <text x="340" y="170" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Сокровище найдено!</text>
+  </svg>`,
+
+  cave: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#050e18"/>
+    <!-- своды пещеры -->
+    <path d="M0,0 Q100,60 180,30 Q260,0 340,20 Q420,40 500,10 Q580,0 680,40 L680,0 Z" fill="#0a1e2e"/>
+    <path d="M0,180 Q170,120 340,140 Q510,160 680,130 L680,180 Z" fill="#0a1e2e"/>
+    <!-- сталактиты -->
+    <polygon points="100,60 110,90 120,60" fill="#1a2d3d"/>
+    <polygon points="200,30 212,65 224,30" fill="#1a2d3d"/>
+    <polygon points="450,40 462,80 474,40" fill="#1a2d3d"/>
+    <polygon points="560,50 570,75 580,50" fill="#1a2d3d"/>
+    <!-- ящик -->
+    <rect x="295" y="100" width="90" height="60" rx="4" fill="#5c3a1a" stroke="#e8a020" stroke-width="1.5"/>
+    <rect x="295" y="100" width="90" height="15" rx="3" fill="#7a4e24"/>
+    <!-- свечение -->
+    <radialGradient id="cave-glow" cx="50%" cy="70%" r="30%">
+      <stop offset="0%" stop-color="rgba(232,160,32,0.2)"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <rect width="680" height="180" fill="url(#cave-glow)"/>
+    <text x="340" y="175" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Тайная пещера • Японские монеты</text>
+  </svg>`,
+
+  fog: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#1a2d3d"/>
+    <rect x="0" y="0" width="680" height="180" fill="rgba(200,215,225,0.15)"/>
+    <ellipse cx="340" cy="90" rx="400" ry="100" fill="rgba(200,215,225,0.1)"/>
+    <ellipse cx="200" cy="60" rx="200" ry="60" fill="rgba(200,215,225,0.08)"/>
+    <ellipse cx="500" cy="120" rx="180" ry="50" fill="rgba(200,215,225,0.08)"/>
+    <text x="340" y="95" text-anchor="middle" fill="rgba(200,215,225,0.3)" font-size="48" font-family="sans-serif">🌫️</text>
+    <text x="340" y="170" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Туман • Заблудился</text>
+  </svg>`,
+
+  storm: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#071520"/>
+    <ellipse cx="340" cy="0" rx="400" ry="120" fill="#0f2030"/>
+    <!-- молния -->
+    <path d="M360,10 L340,60 L360,60 L330,120" stroke="#e8e820" stroke-width="3" fill="none" opacity="0.8"/>
+    <!-- дождь -->
+    <line x1="100" y1="0" x2="80" y2="40" stroke="rgba(100,180,220,0.4)" stroke-width="1"/>
+    <line x1="200" y1="10" x2="180" y2="50" stroke="rgba(100,180,220,0.4)" stroke-width="1"/>
+    <line x1="450" y1="0" x2="430" y2="40" stroke="rgba(100,180,220,0.4)" stroke-width="1"/>
+    <line x1="550" y1="5" x2="530" y2="45" stroke="rgba(100,180,220,0.4)" stroke-width="1"/>
+    <line x1="600" y1="15" x2="580" y2="55" stroke="rgba(100,180,220,0.4)" stroke-width="1"/>
+    <!-- волны -->
+    <path d="M0,130 Q85,110 170,130 Q255,150 340,130 Q425,110 510,130 Q595,150 680,130" stroke="#1a5a7c" stroke-width="3" fill="none"/>
+    <path d="M0,150 Q85,130 170,150 Q255,170 340,150 Q425,130 510,150 Q595,170 680,150" stroke="#1a5a7c" stroke-width="2" fill="none" opacity="0.6"/>
+    <text x="340" y="175" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Шторм • Разворачиваем лодку</text>
+  </svg>`,
+
+  sword: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0d1f2d"/>
+    <radialGradient id="sword-glow" cx="50%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="rgba(42,184,143,0.15)"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <rect width="680" height="180" fill="url(#sword-glow)"/>
+    <!-- меч -->
+    <rect x="325" y="20" width="30" height="120" rx="2" fill="#c0c0c0" stroke="#e0e0e0" stroke-width="0.5"/>
+    <rect x="310" y="125" width="60" height="12" rx="3" fill="#e8a020" stroke="#c47a00" stroke-width="1"/>
+    <rect x="330" y="137" width="20" height="25" rx="3" fill="#5c3a1a"/>
+    <!-- блик -->
+    <line x1="330" y1="20" x2="325" y2="130" stroke="white" stroke-width="1.5" opacity="0.5"/>
+    <!-- иероглифы на стене -->
+    <text x="150" y="80" font-size="24" fill="rgba(245,239,224,0.2)" font-family="serif">刀</text>
+    <text x="500" y="90" font-size="24" fill="rgba(245,239,224,0.2)" font-family="serif">記</text>
+    <text x="340" y="175" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Самурайский меч • Японская штольня</text>
+  </svg>`,
+
+  bear: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0a1e2e"/>
+    <polygon points="0,180 200,80 400,120 600,60 680,90 680,180" fill="#0a1a2e"/>
+    <!-- медведь -->
+    <ellipse cx="380" cy="120" rx="70" ry="45" fill="#7a4e24"/>
+    <circle cx="380" cy="80" r="30" fill="#7a4e24"/>
+    <circle cx="362" cy="65" r="12" fill="#7a4e24"/>
+    <circle cx="398" cy="65" r="12" fill="#7a4e24"/>
+    <circle cx="362" cy="65" r="7" fill="#5c3a1a"/>
+    <circle cx="398" cy="65" r="7" fill="#5c3a1a"/>
+    <ellipse cx="380" cy="82" rx="10" ry="8" fill="#5c3a1a"/>
+    <circle cx="376" cy="75" r="3" fill="#1a1a1a"/>
+    <circle cx="384" cy="75" r="3" fill="#1a1a1a"/>
+    <circle cx="377" cy="74" r="1" fill="white"/>
+    <circle cx="385" cy="74" r="1" fill="white"/>
+    <text x="340" y="175" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Сахалинский медведь • Уходим тихо</text>
+  </svg>`,
+
+  reunion: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0a1e2e"/>
+    <!-- закат -->
+    <radialGradient id="sunset" cx="50%" cy="100%" r="80%">
+      <stop offset="0%" stop-color="rgba(232,160,32,0.2)"/>
+      <stop offset="60%" stop-color="rgba(42,184,143,0.1)"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <rect width="680" height="180" fill="url(#sunset)"/>
+    <!-- маяк вдали -->
+    <rect x="80" y="50" width="30" height="100" rx="2" fill="#1a3d5c" opacity="0.7"/>
+    <polygon points="75,50 115,50 95,35" fill="#132d3f" opacity="0.7"/>
+    <!-- три фигуры -->
+    <circle cx="290" cy="100" r="14" fill="#c4a882"/>
+    <rect x="278" y="112" width="24" height="40" rx="4" fill="#2255a4"/>
+    <circle cx="340" cy="95" r="14" fill="#c4a882"/>
+    <rect x="328" y="107" width="24" height="40" rx="4" fill="#1a8c6e"/>
+    <circle cx="390" cy="100" r="14" fill="#c4a882"/>
+    <rect x="378" y="112" width="24" height="40" rx="4" fill="#5c3a1a"/>
+    <!-- объятия — руки -->
+    <line x1="302" y1="125" x2="328" y2="120" stroke="#c4a882" stroke-width="3" stroke-linecap="round"/>
+    <line x1="352" y1="120" x2="378" y2="125" stroke="#c4a882" stroke-width="3" stroke-linecap="round"/>
+    <!-- звёзды -->
+    <text x="200" y="40" font-size="16" opacity="0.8">⭐</text>
+    <text x="450" y="35" font-size="14" opacity="0.7">⭐</text>
+    <text x="340" y="25" font-size="12" opacity="0.6">⭐</text>
+    <text x="340" y="175" text-anchor="middle" fill="rgba(245,239,224,0.3)" font-size="11" font-family="sans-serif">Пётр и Василий • Сорок лет спустя</text>
+  </svg>`,
+
+  super: `<svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+    <rect width="680" height="180" fill="#0d1f2d"/>
+    <!-- радужное сияние -->
+    <radialGradient id="super-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="rgba(232,160,32,0.4)"/>
+      <stop offset="40%" stop-color="rgba(42,184,143,0.2)"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <rect width="680" height="180" fill="url(#super-glow)"/>
+    <!-- лучи -->
+    <line x1="340" y1="90" x2="100" y2="10" stroke="rgba(232,160,32,0.2)" stroke-width="15"/>
+    <line x1="340" y1="90" x2="580" y2="10" stroke="rgba(232,160,32,0.2)" stroke-width="15"/>
+    <line x1="340" y1="90" x2="340" y2="0" stroke="rgba(232,160,32,0.2)" stroke-width="15"/>
+    <line x1="340" y1="90" x2="50" y2="90" stroke="rgba(232,160,32,0.1)" stroke-width="10"/>
+    <line x1="340" y1="90" x2="630" y2="90" stroke="rgba(232,160,32,0.1)" stroke-width="10"/>
+    <!-- звезда -->
+    <text x="340" y="100" text-anchor="middle" font-size="60" opacity="0.9">⭐</text>
+    <!-- конфетти -->
+    <text x="100" y="50" font-size="16">🎉</text>
+    <text x="550" y="45" font-size="16">🎊</text>
+    <text x="180" y="140" font-size="14">✨</text>
+    <text x="480" y="145" font-size="14">✨</text>
+    <text x="340" y="175" text-anchor="middle" fill="rgba(245,239,224,0.5)" font-size="11" font-family="sans-serif">СУПЕРФИНАЛ • Тайна острова раскрыта!</text>
+  </svg>`
+};
+
+// ═══════════════════════════════════════════
+//  РЕНДЕР
+// ═══════════════════════════════════════════
+let visitedNodes = new Set();
+let totalNodes = Object.keys(scenes).length;
+
+function getProgress() {
+  const endingNodes = Object.keys(scenes).filter(k => k.startsWith('ending'));
+  const visited = [...visitedNodes].filter(k => k.startsWith('ending'));
+  return Math.round((visited.length / endingNodes.length) * 100);
+}
+
+function renderScene(key) {
+  visitedNodes.add(key);
+  const scene = scenes[key];
+  if (!scene) return;
+
+  document.getElementById('progress').style.width = getProgress() + '%';
+
+  const container = document.getElementById('scene-container');
+  const old = container.querySelector('.scene-card');
+  if (old) {
+    old.classList.add('fade-out');
+    setTimeout(() => render(), 320);
+  } else {
+    render();
+  }
+
+  function render() {
+    const isEnding = scene.ending;
+    const endingClass = isEnding ? `ending-${scene.ending}` : '';
+
+    let endingBadge = '';
+    if (scene.ending === 'good')  endingBadge = '<div class="ending-badge">✅ Хорошая концовка</div>';
+    if (scene.ending === 'bad')   endingBadge = '<div class="ending-badge">❌ Плохая концовка</div>';
+    if (scene.ending === 'super') endingBadge = '<div class="ending-badge">⭐ СУПЕРФИНАЛ</div>';
+
+    const choicesHTML = scene.choices.length > 0
+      ? `<div class="host-question">${scene.question}</div>
+         <div class="choices">${scene.choices.map(c => `
+           <button class="choice-btn ${c.color}" onclick="go('${c.next}')">
+             <span class="choice-icon">${c.icon}</span>
+             <span class="choice-text">
+               ${c.text}
+               <div class="choice-hint">${c.hint}</div>
+             </span>
+           </button>`).join('')}</div>`
+      : `<button class="restart-btn" onclick="go('start')">🔄 Начать историю заново</button>`;
+
+    container.innerHTML = `
+      <div class="scene-card ${endingClass}">
+        ${endingBadge}
+        <div class="node-badge">📍 ${scene.badge}</div>
+        <div class="scene-illustration">${illustrations[scene.illustration] || ''}</div>
+        <div class="scene-title">${scene.title}</div>
+        <div class="scene-text">${scene.text}</div>
+        ${choicesHTML}
+      </div>`;
+  }
+}
+
+function go(key) {
+  renderScene(key);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Старт
+renderScene('start');
+</script>
+</body>
+</html>
